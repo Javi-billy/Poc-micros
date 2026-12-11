@@ -23,7 +23,7 @@ public interface PedidosClient {
 	@GetMapping("/api/orders")
 	List<OrderResponse> listarPedidos();
 
-	@PutMapping("/api/orders/{orderId}/cancel")
+	@PutMapping("/api/orders/{orderId}")
 	OrderResponse cancelarPedido(@PathVariable("orderId") UUID orderId);
 
 	record CreateOrderRequest(String productCode, int quantity, BigDecimal totalAmount, String customerEmail) {
