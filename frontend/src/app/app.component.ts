@@ -15,11 +15,18 @@ import { InventoryItem, Order, ChatMessage, AvailabilityResponse } from './core/
           <h1 class="text-2xl font-bold text-emerald-400">Poc-Micros Control Center</h1>
           <p class="text-sm text-slate-400">Gateway: localhost:8089 • Kafka Avro • Saga • Ollama llama3.2</p>
         </div>
-        <button (click)="refreshAll()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-sm font-medium transition">
-          Refrescar Datos
-        </button>
       </header>
-
+      @if (errorMessage()) {
+        <div class="max-w-7xl mx-auto mb-6 bg-rose-500/15 border border-rose-500/50 text-rose-200 px-4 py-3 rounded-xl flex justify-between items-center text-sm">
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-rose-400">Error:</span>
+            <span>{{ errorMessage() }}</span>
+          </div>
+          <button (click)="errorMessage.set(null)" class="text-rose-400 hover:text-rose-200 font-bold px-2">
+            ✕
+          </button>
+        </div>
+      }
       <main class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- COLUMNA 1: INVENTARIO -->
         <section class="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col gap-4">
@@ -166,7 +173,7 @@ export class AppComponent implements OnInit {
   availabilityResult = signal<AvailabilityResponse | null>(null);
   orders = signal<Order[]>([]);
   messages = signal<ChatMessage[]>([
-    { sender: 'ai', text: 'Hola, soy tu asistente conectado por OpenFeign a Inventario y Pedidos. ¿En qué te ayudo?', timestamp: new Date() }
+    { sender: 'ai', text: 'Hola, soy tu asistente. ¿En qué te ayudo?', timestamp: new Date() }
   ]);
   aiLoading = signal(false);
 
@@ -210,41 +217,51 @@ export class AppComponent implements OnInit {
   }
 
   increaseStock() {
+    this.errorMessage.set(null);
     this.gateway.increaseStock(this.newCode, this.newQty).subscribe({
       next: () => this.loadProductStock(this.newCode),
-      error: (err) => console.error('Error incrementando stock:', err)
+      error: (err) => this.showError(err, `No se pudo incrementar stock a "${this.newCode}" (producto inexistente o stock insuficiente).`)
     });
   }
 
   decreaseStock() {
-    this.gateway.decreaseStock(this.newCode, this.newQty).subscribe({
-next: () => this.loadProductStock(this.newCode),
-error: (err) => console.error('Error descontando stock:', err)
-});
-}
-createNewProduct() {
-this.gateway.createProduct({ productCode: this.newCode, quantity: this.newQty }).subscribe({
-next: () => this.loadProductStock(this.newCode),
-error: (err) => console.error('Error creando producto:', err)
-});
-}
-verifyAvailability() {
-this.gateway.checkAvailability(this.checkCode, this.checkQty).subscribe({
-next: (res) => this.availabilityResult.set(res),
-error: () => this.availabilityResult.set({ productCode: this.checkCode, available: false })
-});
-}
-placeOrder() {
-this.gateway.createOrder({
-productCode: this.orderCode,
-quantity: this.orderQty,
-totalAmount: this.orderAmount,
-customerEmail: this.orderEmail
-}).subscribe(() => this.refreshAll());
-}
-cancel(id: string) {
-this.gateway.cancelOrder(id).subscribe(() => this.refreshAll());
-}
+    this.errorMessage.set(null);
+	this.gateway.decreaseStock(this.newCode, this.newQty).subscribe({
+      next: () => this.loadProductStock(this.newCode),
+      error: (err) => this.showError(err, `No se pudo restar stock a "${this.newCode}" (producto inexistente o stock insuficiente).`)
+    });
+  }
+  
+  createNewProduct() {
+    this.errorMessage.set(null);
+	this.gateway.createProduct({ productCode: this.newCode, quantity: this.newQty }).subscribe({
+      next: () => this.loadProductStock(this.newCode),
+      error: (err) => this.showError(err, `Error creando el producto "${this.newCode}".`)
+    });
+  }
+
+  verifyAvailability() {
+    this.errorMessage.set(null);
+	this.gateway.checkAvailability(this.checkCode, this.checkQty).subscribe({
+      next: (res) => this.availabilityResult.set(res),
+      error: () => this.availabilityResult.set({ productCode: this.checkCode, available: false })
+    });
+  }
+
+  placeOrder() {
+    this.errorMessage.set(null);
+	this.gateway.createOrder({
+      productCode: this.orderCode,
+        quantity: this.orderQty,
+        totalAmount: this.orderAmount,
+        customerEmail: this.orderEmail
+    }).subscribe(() => this.refreshAll());
+  }
+
+  cancel(id: string) {
+    this.gateway.cancelOrder(id).subscribe(() => this.refreshAll());
+  }
+  
   askAi() {
     if (!this.chatInput.trim()) return;
     const prompt = this.chatInput;
@@ -265,12 +282,13 @@ this.gateway.cancelOrder(id).subscribe(() => this.refreshAll());
     });
   }
   
-    orderFilter = '';
+  orderFilter = '';
 
   loadOrders() {
+    this.errorMessage.set(null);
     this.gateway.getOrders().subscribe({
-      next: (data) => this.orders.set(data),
-      error: (err) => console.error('Error listando pedidos:', err)
+      next: (data) => this.orders.set(data),      
+	  error: (err) => this.showError(err, `Error listando pedidos.`)
     });
   }
 
@@ -284,5 +302,19 @@ this.gateway.cancelOrder(id).subscribe(() => this.refreshAll());
         o.status.toLowerCase().includes(term)
     );
   }
+  errorMessage = signal<string | null>(null);
+
+  private showError(err: any, fallbackMessage: string) {
+    const backendMsg =
+      typeof err?.error === 'string'
+        ? err.error
+        : err?.error?.message || err?.error?.detail || err?.error?.error;
+
+    this.errorMessage.set(backendMsg ? `${fallbackMessage} (${backendMsg})` : fallbackMessage);
+
+    // Ocultar automáticamente tras 6 segundos
+    setTimeout(() => this.errorMessage.set(null), 6000);
+  }
+
 
 }
