@@ -59,7 +59,7 @@ flowchart LR
 
 ## Patrones y Tecnologías Implementadas
 
-* **Frontend SPA (frontend-angular): Interfaz reactiva desarrollada con Angular 19, TypeScript y Tailwind CSS, servida mediante Nginx con proxy inverso hacia el API Gateway para evitar conflictos de CORS y visualizar la evolución de la Saga en tiempo real.
+* **Frontend SPA (frontend-angular):** Interfaz reactiva desarrollada con Angular 19, TypeScript y Tailwind CSS, servida mediante Nginx con proxy inverso hacia el API Gateway para evitar conflictos de CORS y visualizar la evolución de la Saga en tiempo real.
 * **Arquitectura Hexagonal (Ports & Adapters):** Separación estricta entre dominio, casos de uso e infraestructura en cada microservicio.
 * **Agente Conversacional con Spring AI (`ms-asistente-ia` + `Ollama`):** Implementación del patrón **Tool Calling / Function Calling** usando el modelo local `llama3.2`. El asistente interpreta peticiones en lenguaje natural e invoca dinámicamente herramientas Java (`@Tool`) conectadas por OpenFeign a `ms-inventario` y `ms-pedidos`.
 * **Patrón Outbox (`servicio-pedidos`):** Persistencia atómica en base de datos (`OutboxEvent`) y publicación asíncrona garantizada mediante `OutboxRelay` hacia Kafka.
