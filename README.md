@@ -130,6 +130,7 @@ flowchart LR
    *(Nota: En el primer arranque, el contenedor `ollama` descargará automáticamente el modelo `llama3.2` (~2 GB) y lo guardará en el volumen persistente `ollama_data`).*
 
 2. **Accesos principales:**
+   * **FRONT:** `http://localhost:4200/`
    * **API Gateway (Punto único de entrada):** `http://localhost:8089`
    * **Swagger UI Unificado (Pruebas REST e IA):** `http://localhost:8089/swagger-ui.html`
    * **Kafka UI (Tópicos, Consumidores y Schema Registry):** `http://localhost:8080`
