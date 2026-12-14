@@ -8,51 +8,103 @@ Arquitectura de microservicios basada en **Arquitectura Hexagonal**, comunicaci�
 
 ```mermaid
 flowchart LR
-    Usuario["Usuario / Navegador"] -->|HTTP :4200| Frontend["frontend-angular<br/>(Angular 19 + Nginx<br/>Proxy inverso /api)"]
-    Swagger["Swagger UI<br/>(Puerto 8089)"] -->|HTTP| Gateway["ms-api-gateway<br/>(:8089)"]
-    Frontend -->|/api/**| Gateway
-
-    subgraph Microservicios["Microservicios REST"]
-        Pedidos["ms-pedidos<br/>(:8083) /api/orders"]
-        Inventario["ms-inventario<br/>(:8084) /api/inventory"]
-        Productor["servicio-pedidos<br/>(:8081) /pedidos<br/>(Patrón Outbox)"]
-        AsistenteIA["ms-asistente-ia<br/>(:8086) /api/ai<br/>(Spring AI + Tool Calling)"]
+    %% ==========================================
+    %% CLIENTES Y ENTRADA
+    %% ==========================================
+    subgraph Clientes["Clientes y Puerta de Entrada"]
+        Usuario["Usuario / Navegador"] -->|HTTP :4200| Frontend["frontend-angular<br/>(Angular 19 + Nginx)"]
+        Swagger["Swagger UI<br/>(:8089/swagger-ui.html)"] -->|HTTP| Gateway["ms-api-gateway<br/>(:8089)"]
+        Frontend -->|/api/**| Gateway
     end
 
-    subgraph IA_Local["Motor LLM Local"]
-        Ollama["Ollama<br/>(:11434) llama3.2"]
+    %% ==========================================
+    %% MICROSERVICIOS CORE (ESCALADOS)
+    %% ==========================================
+    subgraph Core["Microservicios Core (Escalado Horizontal)"]
+        subgraph PedidosGroup["ms-pedidos (:8083) - @CircuitBreaker"]
+            Ped1["Instancia 1"]
+            Ped2["Instancia 2"]
+        end
+
+        subgraph InventarioGroup["ms-inventario (:8084)"]
+            Inv1["Instancia 1"]
+            Inv2["Instancia 2"]
+        end
+
+        Productor["servicio-pedidos (:8081)<br/>(Patrón Outbox + OutboxRelay)"]
     end
 
-    Gateway -->|/api/orders/**| Pedidos
-    Gateway -->|/api/inventory/**| Inventario
-    Gateway -->|/pedidos/**| Productor
-    Gateway -->|/api/ai/**| AsistenteIA
-
-    AsistenteIA <-->|"Spring AI ChatClient"| Ollama
-    AsistenteIA -.->|"OpenFeign (@Tool)"| Inventario
-    AsistenteIA -.->|"OpenFeign (@Tool)"| Pedidos
-
-    Pedidos -.->|"OpenFeign: GET /{code}<br/>(Validar Stock)"| Inventario
-    Pedidos -.->|"OpenFeign: POST /pedidos<br/>y /pedidos/cancelaciones"| Productor
-
-    subgraph Mensajeria["Broker y Esquemas (Apache Avro)"]
-        Kafka[("Apache Kafka +<br/>Schema Registry<br/>• pedidos-avro-topic<br/>• pedidos-cancelados-avro-topic<br/>• order-saga-responses")]
+    %% ==========================================
+    %% INTELIGENCIA ARTIFICIAL
+    %% ==========================================
+    subgraph IA["Inteligencia Artificial Local"]
+        AsistenteIA["ms-asistente-ia (:8086)<br/>(Spring AI + Tool Calling)"]
+        Ollama["Ollama (:11434)<br/>llama3.2"]
     end
 
-    Productor -->|"OutboxRelay<br/>(PedidoAvro / PedidoCanceladoAvro)"| Kafka
-    Kafka -->|"Saga Response<br/>(CONFIRMED / CANCELLED)"| Pedidos
+    %% ==========================================
+    %% PERSISTENCIA (POSTGRESQL)
+    %% ==========================================
+    subgraph Persistencia["PostgreSQL (postgres-local :5432)"]
+        DB_Pedidos[("db_pedidos")]
+        DB_Inv[("db_inventario")]
+        DB_Outbox[("db_outbox")]
+    end
 
-    subgraph Consumidores["Consumidores (Escalado Horizontal + DLT)"]
+    %% ==========================================
+    %% MENSAJERIA (KAFKA + AVRO)
+    %% ==========================================
+    subgraph Mensajeria["Apache Kafka (:9092) + Schema Registry (:8085)"]
+        TopicPedidos(["pedidos-avro-topic"])
+        TopicRetries(["retry-1000 / retry-2000 / dlt"])
+        TopicCancel(["pedidos-cancelados-avro-topic"])
+        TopicResponses(["order-saga-responses"])
+    end
+
+    %% ==========================================
+    %% CONSUMIDORES (SAGA WORKERS)
+    %% ==========================================
+    subgraph Consumidores["Consumidores (Consumer Group)"]
         Notif1["servicio-notificaciones<br/>(Instancia 1)"]
         Notif2["servicio-notificaciones<br/>(Instancia 2)"]
     end
 
-    Kafka -->|Consume Avro| Notif1
-    Kafka -->|Consume Avro| Notif2
+    %% ==========================================
+    %% CONEXIONES SÍNCRONAS (HTTP / OPENFEIGN)
+    %% ==========================================
+    Gateway -->|/api/orders/**| PedidosGroup
+    Gateway -->|/api/inventory/**| InventarioGroup
+    Gateway -->|/pedidos/**| Productor
+    Gateway -->|/api/ai/**| AsistenteIA
 
-    Notif1 -.->|"OpenFeign: decrease / increase<br/>(Descontar o Reponer Stock)"| Inventario
-    Notif2 -.->|"OpenFeign: decrease / increase<br/>(Descontar o Reponer Stock)"| Inventario
-    Notif1 & Notif2 -->|"Publica Resultado Saga"| Kafka
+    AsistenteIA <-->|ChatClient| Ollama
+    AsistenteIA -.->|OpenFeign @Tool| InventarioGroup
+    AsistenteIA -.->|OpenFeign @Tool| PedidosGroup
+
+    PedidosGroup -.->|OpenFeign + @CircuitBreaker<br/>Validar Stock| InventarioGroup
+    PedidosGroup -.->|OpenFeign<br/>Crear / Cancelar| Productor
+
+    %% ==========================================
+    %% CONEXIONES A BASE DE DATOS
+    %% ==========================================
+    PedidosGroup <--> DB_Pedidos
+    InventarioGroup <--> DB_Inv
+    Productor <--> DB_Outbox
+
+    %% ==========================================
+    %% CONEXIONES ASÍNCRONAS (KAFKA / SAGA)
+    %% ==========================================
+    Productor -->|OutboxRelay Avro| TopicPedidos
+    Productor -->|OutboxRelay Avro| TopicCancel
+
+    TopicPedidos -->|Consume| Notif1 & Notif2
+    TopicPedidos -.->|Si falla| TopicRetries
+    TopicCancel -->|Consume| Notif1 & Notif2
+
+    Notif1 & Notif2 -.->|OpenFeign<br/>Decrease / Increase Stock| InventarioGroup
+    Notif1 & Notif2 -->|Publica CONFIRMED / CANCELLED| TopicResponses
+
+    TopicResponses -->|Cierra Saga| PedidosGroup
 ```
 
 ---
