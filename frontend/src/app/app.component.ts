@@ -15,6 +15,17 @@ import { InventoryItem, Order, ChatMessage, AvailabilityResponse } from './core/
           <h1 class="text-2xl font-bold text-emerald-400">Poc-Micros Control Center</h1>
           <p class="text-sm text-slate-400">Gateway: localhost:8089 • Kafka Avro • Saga • Ollama llama3.2</p>
         </div>
+		@if (isAuthenticated()) {
+          <div class="flex items-center gap-3">
+            <span class="text-xs text-slate-400">
+              Conectado como <strong class="text-emerald-400">{{ currentUser() }}</strong>
+            </span>
+            <button (click)="logout()" class="px-4 py-2 bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40 rounded-lg text-sm font-medium transition">
+              Cerrar Sesión
+            </button>
+          </div>
+        }
+		
       </header>
       @if (errorMessage()) {
         <div class="max-w-7xl mx-auto mb-6 bg-rose-500/15 border border-rose-500/50 text-rose-200 px-4 py-3 rounded-xl flex justify-between items-center text-sm">
@@ -27,6 +38,17 @@ import { InventoryItem, Order, ChatMessage, AvailabilityResponse } from './core/
           </button>
         </div>
       }
+	  @if (!isAuthenticated()) {
+        <div class="max-w-md mx-auto mt-16 bg-slate-900 border border-slate-800 rounded-xl p-6 flex flex-col gap-4">
+          <h2 class="text-xl font-bold text-emerald-400">Iniciar Sesión en Poc-Micros</h2>
+          <p class="text-xs text-slate-400">Acceso protegido mediante JWT en ms-api-gateway (admin / 1234)</p>
+          <input [(ngModel)]="loginUser" placeholder="Usuario" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+          <input [(ngModel)]="loginPass" type="password" (keyup.enter)="doLogin()" placeholder="Contraseña" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+          <button (click)="doLogin()" class="bg-emerald-600 hover:bg-emerald-500 py-2 rounded-lg text-sm font-semibold">
+            Entrar al Panel
+          </button>
+        </div>
+      } @else {
       <main class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- COLUMNA 1: INVENTARIO -->
         <section class="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col gap-4">
@@ -163,6 +185,7 @@ import { InventoryItem, Order, ChatMessage, AvailabilityResponse } from './core/
           </div>
         </section>
       </main>
+	  }
     </div>
   `
 })
@@ -187,6 +210,33 @@ export class AppComponent implements OnInit {
   orderAmount = 60;
   orderEmail = 'juan@email.com';
   chatInput = '';
+
+  isAuthenticated = signal<boolean>(!!localStorage.getItem('jwt_token'));
+  currentUser = signal<string>(localStorage.getItem('jwt_user') || '');
+  loginUser = 'admin';
+  loginPass = '1234';
+
+  doLogin() {
+    this.errorMessage.set(null);
+    this.gateway.login(this.loginUser, this.loginPass).subscribe({
+      next: (res) => {
+        localStorage.setItem('jwt_token', res.token);
+        localStorage.setItem('jwt_user', res.username);
+        this.isAuthenticated.set(true);
+        this.currentUser.set(res.username);
+        this.refreshAll();
+      },
+      error: () => this.errorMessage.set('Usuario o contraseña incorrectos (prueba admin / 1234).')
+    });
+  }
+
+  logout() {
+    localStorage.removeItem('jwt_token');
+    localStorage.removeItem('jwt_user');
+    this.isAuthenticated.set(false);
+    this.currentUser.set('');
+  }
+
 
   ngOnInit() {
     this.refreshAll();

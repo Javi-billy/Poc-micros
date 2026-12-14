@@ -8,6 +8,12 @@ export class GatewayService {
   private http = inject(HttpClient);
   // Vacío para usar el proxy /api/ de Nginx en Docker (puerto 4200 -> 8089)
   private readonly baseUrl = '';
+ login(username: string, password: string): Observable<{ token: string; username: string; role: string }> {
+    return this.http.post<{ token: string; username: string; role: string }>(
+      `${this.baseUrl}/api/auth/login`,
+      { username, password }
+    );
+  }
 
   // --- INVENTARIO (ms-inventario) ---
   getProductQuantity(code: string): Observable<InventoryItem> {
