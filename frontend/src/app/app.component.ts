@@ -12,8 +12,8 @@ import { InventoryItem, Order, ChatMessage, AvailabilityResponse } from './core/
     <div class="min-h-screen bg-slate-950 text-slate-100 p-6 font-sans">
       <header class="max-w-7xl mx-auto mb-8 flex justify-between items-center border-b border-slate-800 pb-4">
         <div>
-          <h1 class="text-2xl font-bold text-emerald-400">Poc-Micros Control Center</h1>
-          <p class="text-sm text-slate-400">Gateway: localhost:8089 • Kafka Avro • Saga • Ollama llama3.2</p>
+          <h1 class="text-2xl font-bold text-emerald-400">Poc-Micros</h1>
+          <p class="text-sm text-slate-400">Gateway: localhost:8089 • Kafka Avro • Hexagonal • ArchUnit • PostgreSQL • Retryable • Zipkin • Resilience4j • Redis • Outbox • Saga • Ollama llama3.2</p>
         </div>
 		@if (isAuthenticated()) {
           <div class="flex items-center gap-3">
