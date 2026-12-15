@@ -4,8 +4,24 @@ server:
 spring:
   application:
     name: ms-api-gateway
+  data:
+    redis:
+      host: redis
+      port: 6379
   cloud:
     gateway:
+      routes:
+        - id: ms-asistente-ia
+          uri: ${ASISTENTE_IA_URL:http://localhost:8086}
+          predicates:
+            - Path=/api/ai/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 1      # 1 token nuevo cada 12s aprox (ajustable)
+                redis-rate-limiter.burstCapacity: 5      # Máximo 5 peticiones de golpe
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@userKeyResolver}"
       globalcors:
         cors-configurations:
           '[/**]':
@@ -62,8 +78,16 @@ spring:
               predicates:
                 - Path=/api/ai/**,/v3/api-docs/asistente-ia
               filters:
-                - RewritePath=/v3/api-docs/asistente-ia, /v3/api-docs
+                - RewritePath=/v3/api-docs/asistente-ia, /v3/api-docs								
 
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+    export:
+      zipkin:
+        endpoint: http://zipkin:9411/api/v2/spans
+ 
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
