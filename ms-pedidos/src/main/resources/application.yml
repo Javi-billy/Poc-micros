@@ -23,6 +23,10 @@ spring:
         spring.json.trusted.packages: "*"
         spring.json.value.default.type: com.example.pedidos.infrastructure.adapter.in.messaging.OrderSagaResponseEvent
         spring.json.use.type.headers: false
+    template:
+      observation-enabled: true
+    listener:
+      observation-enabled: true
 
 resilience4j:
   circuitbreaker:
