@@ -34,3 +34,7 @@ kafka:
   topic:
     pedidos: pedidos-avro-topic
     pedidos-cancelados: pedidos-cancelados-avro-topic
+  template:
+    observation-enabled: true
+  listener:
+    observation-enabled: true
