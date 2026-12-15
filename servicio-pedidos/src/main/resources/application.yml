@@ -13,3 +13,7 @@ spring:
         schema:
           registry:
             url: ${SCHEMA_REGISTRY_URL:http://localhost:8085}
+    template:
+      observation-enabled: true
+    listener:
+      observation-enabled: true
