@@ -118,6 +118,11 @@ flowchart LR
 * **Patrón Saga (Coreografía / Orquestación ligera):** Creación de órdenes en estado `PENDING` que se confirman (`CONFIRMED`) o compensan (`CANCELLED`) tras la respuesta del consumidor.
 * **Contratos con Apache Avro:** Serialización binaria y validación de esquemas (`PedidoAvro` y `PedidoCanceladoAvro`) gestionada por **Confluent Schema Registry**.
 * **Resiliencia e Idempotencia (`servicio-notificaciones`):** Reintentos exponenciales (`@RetryableTopic`), cola de mensajes fallidos (*Dead Letter Topic* - DLT), confirmación manual de *offsets* y control de duplicados.
+* **Persistencia Compartida con PostgreSQL:** Migración desde H2 hacia un contenedor `postgres-local` con tres bases de datos lógicas independientes (`db_pedidos`, `db_inventario` y `db_outbox`), permitiendo escalar horizontalmente a múltiples réplicas sin pérdida ni división de datos (*Split-Brain*).
+* **Trazabilidad Distribuida (`Zipkin` + `Micrometer`):** Seguimiento visual de peticiones de extremo a extremo desde el API Gateway hasta los consumidores de Kafka, propagando el `traceId` tanto en llamadas HTTP/OpenFeign como en los tópicos Avro.
+* **Protección de Recursos (`Redis` Rate Limiter + Límites JVM):** Control de tasa de peticiones en `ms-api-gateway` sobre `/api/ai/**` para proteger la CPU/RAM local frente a ráfagas hacia Ollama, acompañado de topes de memoria (`JAVA_TOOL_OPTIONS`) por contenedor.
+* **Tolerancia a Fallos Síncrona (`Resilience4j`):** Implementación de `@CircuitBreaker` en las consultas de stock entre pedidos e inventario para evitar bloqueos en cascada.
+* **Tests de Arquitectura (`ArchUnit`):** Validación automatizada de las reglas de la **Arquitectura Hexagonal** en cada compilación. Garantiza que la capa de dominio permanezca pura y aislada de frameworks externos (Spring, JPA, Jackson) y que se respete estrictamente la dirección de las dependencias entre capas (`infrastructure` $\rightarrow$ `application` $\rightarrow$ `domain`).
 
 ---
 
@@ -135,6 +140,9 @@ flowchart LR
    * **Swagger UI Unificado (Pruebas REST e IA):** `http://localhost:8089/swagger-ui.html`
    * **Kafka UI (Tópicos, Consumidores y Schema Registry):** `http://localhost:8080`
    * **Ollama API (LLM Local):** `http://localhost:11434`
+   * **Zipkin UI (Trazas distribuidas y latencias):** `http://localhost:9411`
+   * **PostgreSQL (Puerto local para clientes SQL):** `localhost:5432` (Usuario: `admin` / Contraseña: `password`)
+   * **Redis (Caché y Rate Limiting):** `localhost:6379`
 
 ---
 

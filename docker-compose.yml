@@ -52,16 +52,53 @@ services:
       - ollama_data:/root/.ollama
     entrypoint: ["/bin/sh", "-c", "/bin/ollama serve & sleep 5 && ollama pull llama3.2 && wait"]
 
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres-local
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password
+    volumes:
+      - ./init-db:/docker-entrypoint-initdb.d
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+  zipkin:
+    image: openzipkin/zipkin:latest
+    container_name: zipkin-local
+    ports:
+      - "9411:9411"
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis-local
+    ports:
+      - "6379:6379"
+
 # ==========================================
 # MICROSERVICIOS
 # ==========================================
   ms-inventario:
     build: ./ms-inventario
-    container_name: ms-inventario
-    ports:
-      - "8084:8084"
+    deploy:
+      replicas: 2 # Levanta tus 2 instancias automáticamente    
     environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx320m"
       SERVER_PORT: 8084
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
+      MANAGEMENT_TRACING_EXPORT_ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/db_inventario
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: password
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   servicio-pedidos:
     build: ./servicio-pedidos
@@ -69,35 +106,60 @@ services:
     ports:
       - "8081:8081"
     environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx384m"
       SERVER_PORT: 8081
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
+      MANAGEMENT_TRACING_EXPORT_ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/db_outbox
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: password
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       SPRING_KAFKA_PRODUCER_PROPERTIES_SCHEMA_REGISTRY_URL: http://schema-registry:8081
       SCHEMA_REGISTRY_URL: http://schema-registry:8081
     depends_on:
-      - kafka
-      - schema-registry
+      kafka:
+        condition: service_started
+      schema-registry:
+        condition: service_started
+      postgres:
+          condition: service_healthy  
 
   ms-pedidos:
     build: ./ms-pedidos
-    container_name: ms-pedidos
-    ports:
-      - "8083:8083"
+    deploy:
+      replicas: 2 # Levanta tus 2 instancias automáticamente    
     environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx384m"
       SERVER_PORT: 8083
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
+      MANAGEMENT_TRACING_EXPORT_ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/db_pedidos
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: password
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
       CLIENTS_INVENTARIO_URL: http://ms-inventario:8084
       CLIENTS_SERVICIO_PEDIDOS_URL: http://servicio-pedidos:8081
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
     depends_on:
-      - kafka
-      - ms-inventario
-      - servicio-pedidos
+      kafka:
+        condition: service_started
+      ms-inventario:
+        condition: service_started
+      servicio-pedidos:
+        condition: service_started
+      postgres:
+          condition: service_healthy
 
   servicio-notificaciones:
     build: ./servicio-notificaciones
     deploy:
       replicas: 2 # Levanta tus 2 instancias automáticamente
     environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx320m"
       SERVER_PORT: 8082
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
+      MANAGEMENT_TRACING_EXPORT_ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       SPRING_KAFKA_CONSUMER_PROPERTIES_SCHEMA_REGISTRY_URL: http://schema-registry:8081
       SPRING_KAFKA_PRODUCER_PROPERTIES_SCHEMA_REGISTRY_URL: http://schema-registry:8081
@@ -114,7 +176,10 @@ services:
     ports:
       - "8089:8089"
     environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m"
       SERVER_PORT: 8089
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
+      MANAGEMENT_TRACING_EXPORT_ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
       MS_PEDIDOS_URL: http://ms-pedidos:8083
       MS_INVENTARIO_URL: http://ms-inventario:8084
       SERVICIO_PEDIDOS_URL: http://servicio-pedidos:8081
@@ -131,6 +196,9 @@ services:
     ports:
       - "8086:8086"
     environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx384m"
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
+      MANAGEMENT_TRACING_EXPORT_ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
       SPRING_AI_OLLAMA_BASE_URL: http://ollama:11434
       CLIENTS_INVENTARIO_URL: http://ms-inventario:8084
       CLIENTS_PEDIDOS_URL: http://ms-pedidos:8083
@@ -139,5 +207,18 @@ services:
       - ms-pedidos
       - ms-inventario
 
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: frontend-angular
+    ports:
+      - "4200:80"
+    depends_on:
+      - ms-api-gateway
+    networks:
+      - default # Cambia esto si usas un nombre de red personalizado en tu docker-compose.yml
+
 volumes:
   ollama_data:    
+  postgres_data:
