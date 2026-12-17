@@ -4,7 +4,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
 import com.example.demo.avro.PedidoCanceladoAvro;
-import com.example.demo.domain.model.PedidoDTO;
+import com.example.demo.domain.model.Pedido;
 
 @Service
 public class PedidoCanceladoProducer {
@@ -17,7 +17,7 @@ public class PedidoCanceladoProducer {
 		this.kafkaTemplate = kafkaTemplate;
 	}
 
-	public void enviarPedido(PedidoDTO dto) {
+	public void enviarPedido(Pedido dto) {
 		PedidoCanceladoAvro eventoAvro = PedidoCanceladoAvro.newBuilder().setId(dto.id()).setProducto(dto.producto())
 				.setCantidad(dto.cantidad()).build();
 		kafkaTemplate.send(TOPIC_PEDIDOS_CANCELADOS, eventoAvro.getId().toString(), eventoAvro);

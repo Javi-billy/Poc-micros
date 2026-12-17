@@ -6,7 +6,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.example.demo.domain.model.PedidoDTO;
+import com.example.demo.domain.model.Pedido;
 import com.example.demo.infrastructure.adapter.out.kafka.PedidoCanceladoProducer;
 import com.example.demo.infrastructure.adapter.out.kafka.PedidoProducer;
 
@@ -34,7 +34,7 @@ public class OutboxRelay {
 		List<OutboxEvent> pendientes = outboxRepository.findByEnviadoFalse();
 		for (OutboxEvent evento : pendientes) {
 			try {
-				PedidoDTO pedidoDto = objectMapper.readValue(evento.getPayload(), PedidoDTO.class);
+				Pedido pedidoDto = objectMapper.readValue(evento.getPayload(), Pedido.class);
 				if ("CREATED".equals(evento.getType())) {
 					pedidoProducer.enviarPedido(pedidoDto);
 				} else if ("CANCELLED".equals(evento.getType())) {

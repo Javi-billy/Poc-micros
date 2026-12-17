@@ -3,7 +3,7 @@ package com.example.demo.infrastructure.adapter.out.persistence;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.example.demo.domain.model.PedidoDTO;
+import com.example.demo.domain.model.Pedido;
 import com.example.demo.domain.port.out.PedidoRepositoryPort;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -22,7 +22,7 @@ public class PedidoPersistenceAdapter implements PedidoRepositoryPort {
 
 	@Override
 	@Transactional
-	public void guardar(PedidoDTO pedido, String tipoEvento) {
+	public void guardar(Pedido pedido, String tipoEvento) {
 		try {
 			// 1. Aquí guardarías la entidad JPA del pedido real en pedidoJpaRepository
 

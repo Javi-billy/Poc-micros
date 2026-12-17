@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.example.demo.domain.model.PedidoDTO;
+import com.example.demo.domain.model.Pedido;
 import com.example.demo.domain.port.in.RegistrarPedidoUseCase;
 
 @RestController
@@ -29,8 +29,8 @@ public class PedidosController {
 	 * @return ResponseEntity<String>
 	 */
 	@PostMapping
-	public ResponseEntity<String> crearPedido(@RequestBody PedidoDTO request) {
-		PedidoDTO pedido = new PedidoDTO(request.id(), request.producto(), request.cantidad());
+	public ResponseEntity<String> crearPedido(@RequestBody Pedido request) {
+		Pedido pedido = new Pedido(request.id(), request.producto(), request.cantidad());
 		registrarPedidoUseCase.registrarPedido(pedido, "CREATED");
 
 		return ResponseEntity.status(HttpStatus.CREATED)
@@ -45,8 +45,8 @@ public class PedidosController {
 	 * @return ResponseEntity<String>
 	 */
 	@PutMapping("/cancelacion")
-	public ResponseEntity<String> cancelarPedido(@RequestBody PedidoDTO request) {
-		PedidoDTO pedido = new PedidoDTO(request.id(), request.producto(), request.cantidad());
+	public ResponseEntity<String> cancelarPedido(@RequestBody Pedido request) {
+		Pedido pedido = new Pedido(request.id(), request.producto(), request.cantidad());
 		registrarPedidoUseCase.registrarPedido(pedido, "CANCELLED");
 		return ResponseEntity.status(HttpStatus.CREATED)
 				.body("Cancelacion Pedido registrado en BD de forma segura: " + pedido.id());
