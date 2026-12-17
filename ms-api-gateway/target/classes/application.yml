@@ -1,0 +1,102 @@
+server:
+  port: ${SERVER_PORT:8089}
+
+spring:
+  application:
+    name: ms-api-gateway
+  data:
+    redis:
+      host: redis
+      port: 6379
+  cloud:
+    gateway:
+      routes:
+        - id: ms-asistente-ia
+          uri: ${ASISTENTE_IA_URL:http://localhost:8086}
+          predicates:
+            - Path=/api/ai/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 1      # 1 token nuevo cada 12s aprox (ajustable)
+                redis-rate-limiter.burstCapacity: 5      # Máximo 5 peticiones de golpe
+                redis-rate-limiter.requestedTokens: 1
+                key-resolver: "#{@userKeyResolver}"
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins: 
+              - "http://localhost:4200"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+      server:
+        webflux:
+          routes:
+            - id: ruta-pedidos
+              uri: ${MS_PEDIDOS_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/orders/**
+
+            - id: ruta-inventario
+              uri: ${MS_INVENTARIO_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/inventory/**
+
+            - id: ruta-productor-kafka
+              uri: ${SERVICIO_PEDIDOS_URL:http://localhost:8081}
+              predicates:
+                - Path=/pedidos/**
+
+            - id: openapi-pedidos
+              uri: ${MS_PEDIDOS_URL:http://localhost:8083}
+              predicates:
+                - Path=/v3/api-docs/orders
+              filters:
+                - RewritePath=/v3/api-docs/orders, /v3/api-docs
+
+            - id: openapi-inventario
+              uri: ${MS_INVENTARIO_URL:http://localhost:8084}
+              predicates:
+                - Path=/v3/api-docs/inventory
+              filters:
+                - RewritePath=/v3/api-docs/inventory, /v3/api-docs
+
+            - id: openapi-productor-kafka
+              uri: ${SERVICIO_PEDIDOS_URL:http://localhost:8081}
+              predicates:
+                - Path=/v3/api-docs/productor
+              filters:
+                - RewritePath=/v3/api-docs/productor, /v3/api-docs
+
+            - id: ms-asistente-ia
+              uri: ${ASISTENTE_IA_URL:http://localhost:8086}
+              predicates:
+                - Path=/api/ai/**,/v3/api-docs/asistente-ia
+              filters:
+                - RewritePath=/v3/api-docs/asistente-ia, /v3/api-docs								
+
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+    export:
+      zipkin:
+        endpoint: http://zipkin:9411/api/v2/spans
+ 
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    urls:
+      - name: 1. Pedidos (ms-pedidos)
+        url: /v3/api-docs/orders
+      - name: 2. Inventario (ms-inventario)
+        url: /v3/api-docs/inventory
+      - name: 3. Productor Kafka (servicio-pedidos)
+        url: /v3/api-docs/productor
+      - name: 4. Asistente IA (Spring AI)
+        url: /v3/api-docs/asistente-ia
