@@ -17,7 +17,6 @@ import org.junit.jupiter.api.Test;
 
 import com.example.inventario.domain.exception.InsufficientStockException;
 import com.example.inventario.domain.exception.ProductAlreadyExistsException;
-import com.example.inventario.domain.exception.ProductNotFoundException;
 import com.example.inventario.domain.model.ProductStock;
 import com.example.inventario.domain.port.out.ProductStockRepositoryPort;
 
