@@ -3,7 +3,7 @@ package com.example.demo.application.service;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-import com.example.demo.domain.model.PedidoDTO;
+import com.example.demo.domain.model.Pedido;
 import com.example.demo.domain.port.in.ProcesarPedidoUseCase;
 import com.example.demo.domain.port.out.InventarioPort;
 
@@ -17,15 +17,15 @@ public class ProcesarPedidoService implements ProcesarPedidoUseCase {
 	}
 
 	@Override
-	public boolean procesar(PedidoDTO pedido) {
+	public boolean procesar(Pedido pedido) {
 		if (pedidosProcesados.contains(pedido.id())) {
 			System.out.println("IDEMPOTENCIA -> El pedido " + pedido.id() + " ya fue procesado antes. Ignorando duplicado.");
 			return true; // Devolvemos true para que Kafka haga ack y avance la cola
 		}
 
 		if ("FALLO-RED".equals(pedido.id())) {
-			System.err.println("ERROR DE RED -> Simulando fallo sin confirmar offset.");
-			return false; // Devolvemos false para no hacer ack
+			System.err.println("ERROR DE RED -> Simulando fallo de red...");
+		    throw new RuntimeException("Fallo de red simulado al conectar con inventario");
 		}
 
 		inventarioPort.descontarStock(pedido.producto(), pedido.cantidad());

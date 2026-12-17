@@ -3,7 +3,7 @@ package com.example.demo.application.service;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-import com.example.demo.domain.model.PedidoDTO;
+import com.example.demo.domain.model.Pedido;
 import com.example.demo.domain.port.in.ProcesarCancelacionUseCase;
 import com.example.demo.domain.port.out.InventarioPort;
 
@@ -17,7 +17,7 @@ public class ProcesarCancelacionService implements ProcesarCancelacionUseCase {
 	}
 
 	@Override
-	public boolean procesarCancelacion(PedidoDTO pedido) {
+	public boolean procesarCancelacion(Pedido pedido) {
 		if (pedidosProcesados.contains(pedido.id())) {
 			System.out.println(
 					"IDEMPOTENCIA -> El pedido " + pedido.id() + " ya fue procesado antes. Ignorando duplicado.");

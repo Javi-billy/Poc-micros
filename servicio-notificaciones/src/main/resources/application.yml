@@ -25,7 +25,11 @@ spring:
         specific:
           avro:
             reader: true
-
+    template:
+      observation-enabled: true
+    listener:
+      observation-enabled: true
+      ack-mode: manual_immediate
 clients:
   inventario:
     url: ${CLIENTS_INVENTARIO_URL:http://localhost:8084}  
@@ -34,7 +38,3 @@ kafka:
   topic:
     pedidos: pedidos-avro-topic
     pedidos-cancelados: pedidos-cancelados-avro-topic
-  template:
-    observation-enabled: true
-  listener:
-    observation-enabled: true

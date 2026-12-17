@@ -1,8 +1,8 @@
 package com.example.demo.domain.port.in;
 
-import com.example.demo.domain.model.PedidoDTO;
+import com.example.demo.domain.model.Pedido;
 
 public interface ProcesarPedidoUseCase {
 
-	boolean procesar(PedidoDTO pedido);
+	boolean procesar(Pedido pedido);
 }

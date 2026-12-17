@@ -15,7 +15,7 @@ import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.stereotype.Component;
 
 import com.example.demo.avro.PedidoAvro;
-import com.example.demo.domain.model.PedidoDTO;
+import com.example.demo.domain.model.Pedido;
 import com.example.demo.domain.port.in.ProcesarPedidoUseCase;
 
 @Component
@@ -45,33 +45,45 @@ public class NotificacionConsumer {
 				+ " | Pedido: " + pedidoAvro.getId().toString());
 
 		// 1. Mapeamos de Avro (infraestructura) a Pedido (dominio puro)
-		PedidoDTO pedido = new PedidoDTO(pedidoAvro.getId().toString(), pedidoAvro.getProducto().toString(),
+		Pedido pedido = new Pedido(pedidoAvro.getId().toString(), pedidoAvro.getProducto().toString(),
 				pedidoAvro.getCantidad());
 
-		// 2. Ejecutamos el caso de uso
-		boolean procesadoConExito = procesarPedidoUseCase.procesar(pedido);
+		try {
+			// 2. Ejecutamos el caso de uso
+			boolean procesadoConExito = procesarPedidoUseCase.procesar(pedido);
 
-		// 3. Si tuvo éxito, confirmamos offset y notificamos CONFIRMED a la Saga
-		if (procesadoConExito) {
+			// 3. Si tuvo éxito, confirmamos offset y notificamos CONFIRMED a la Saga
 			UUID orderId = UUID.fromString(pedidoIdStr);
-			kafkaTemplate.send(SAGA_RESPONSE_TOPIC, pedidoIdStr,
-					new OrderSagaResponseEvent(orderId, "CONFIRMED", "Stock descontado correctamente"));
+			if (procesadoConExito) {
+				kafkaTemplate.send(SAGA_RESPONSE_TOPIC, pedidoIdStr,
+						new OrderSagaResponseEvent(orderId, "CONFIRMED", "Stock descontado correctamente"));
 
-			ack.acknowledge();
-			System.out.println("COMMIT MANUAL -> Offset " + offset + " confirmado en Kafka.");
+				ack.acknowledge();
+				System.out.println("COMMIT MANUAL -> Offset " + offset + " confirmado en Kafka.");
+			} else {
+				kafkaTemplate.send(SAGA_RESPONSE_TOPIC, pedidoIdStr,
+						new OrderSagaResponseEvent(orderId, "CANCELLED", "Stock insuficiente para el producto"));
+				ack.acknowledge();
+				System.out.println("COMMIT MANUAL -> Offset " + offset + " rechazado por falta de stock (CANCELLED).");
+			}
+		} catch (Exception e) {
+			System.err.println("Error al procesar pedido " + pedidoIdStr + ": " + e.getMessage());
+			throw e;
 		}
 	}
 
 	@DltHandler
-	public void manejarErrorEnDlt(PedidoAvro pedido, @Header(KafkaHeaders.RECEIVED_TOPIC) String topic) {
+	public void manejarErrorEnDlt(PedidoAvro pedido, @Header(KafkaHeaders.RECEIVED_TOPIC) String topic,
+			@Header(KafkaHeaders.EXCEPTION_MESSAGE) String errorMessage, Acknowledgment ack) {
 		String pedidoIdStr = pedido.getId().toString();
-		System.err.println(
-				"[Instancia puerto " + puerto + "] ALERTA DLT -> Pedido enviado a " + topic + ": " + pedidoIdStr);
+		System.err.println("[Instancia puerto " + puerto + "] ALERTA DLT -> Pedido enviado a " + topic + ": "
+				+ pedidoIdStr + " | Error final: " + errorMessage);
 
 		// Compensación Saga: notificamos a ms-pedidos que cancele la orden
 		UUID orderId = UUID.fromString(pedidoIdStr);
-		kafkaTemplate.send(SAGA_RESPONSE_TOPIC, pedidoIdStr,
-				new OrderSagaResponseEvent(orderId, "CANCELLED", "Fallo al descontar stock tras agotar reintentos"));
+		kafkaTemplate.send(SAGA_RESPONSE_TOPIC, pedidoIdStr, new OrderSagaResponseEvent(orderId, "CANCELLED",
+				"Fallo al descontar stock tras agotar reintentos: " + errorMessage));
+		ack.acknowledge();
 	}
 
 	public record OrderSagaResponseEvent(UUID orderId, String status, // "CONFIRMED" o "CANCELLED"

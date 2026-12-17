@@ -12,7 +12,7 @@ import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.stereotype.Component;
 
 import com.example.demo.avro.PedidoCanceladoAvro;
-import com.example.demo.domain.model.PedidoDTO;
+import com.example.demo.domain.model.Pedido;
 import com.example.demo.domain.port.in.ProcesarCancelacionUseCase;
 
 @Component
@@ -39,7 +39,7 @@ public class CancelacionConsumer {
 				+ " | Offset: " + offset + " | Pedido: " + pedidoIdStr);
 
 		// 1. Mapeamos de Avro a DTO de dominio
-		PedidoDTO pedido = new PedidoDTO(
+		Pedido pedido = new Pedido(
 				pedidoIdStr,
 				cancelacionAvro.getProducto().toString(),
 				cancelacionAvro.getCantidad()
