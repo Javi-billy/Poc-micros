@@ -184,11 +184,13 @@ services:
       MS_INVENTARIO_URL: http://ms-inventario:8084
       SERVICIO_PEDIDOS_URL: http://servicio-pedidos:8081
       ASISTENTE_IA_URL: http://ms-asistente-ia:8086
+      MS_ANALITICA_URL: http://ms-analitica-python:8087
     depends_on:
       - ms-pedidos
       - ms-inventario
       - servicio-pedidos
       - ms-asistente-ia
+      - ms-analitica-python
   
   ms-asistente-ia:
     build: ./ms-asistente-ia
@@ -218,6 +220,22 @@ services:
       - ms-api-gateway
     networks:
       - default # Cambia esto si usas un nombre de red personalizado en tu docker-compose.yml
+  
+  ms-analitica-python:
+    build: ./ms-analitica-python
+    container_name: ms-analitica-python
+    ports:
+      - "8087:8087"
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
+      - SCHEMA_REGISTRY_URL=http://schema-registry:8081
+      - MS_PEDIDOS_URL=http://ms-pedidos:8083
+    depends_on:
+      - kafka
+      - schema-registry
+      - ms-pedidos
+    networks:
+      - default
 
 volumes:
   ollama_data:    
