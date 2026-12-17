@@ -21,7 +21,7 @@ public class UpdateOrderStatusService implements UpdateOrderStatusUseCase {
 		if ("CONFIRMED".equals(newStatus)) {
 			order.confirm();
 		} else if ("CANCELLED".equals(newStatus)) {
-			order.cancel(); // Ajusta al método que tengas en Order para cambiar a CANCELLED
+			order.reject();
 		}
 
 		orderRepositoryPort.save(order);

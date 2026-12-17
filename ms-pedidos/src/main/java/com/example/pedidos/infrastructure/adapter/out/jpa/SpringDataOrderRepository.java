@@ -4,5 +4,5 @@ import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
-interface SpringDataOrderRepository extends JpaRepository<OrderJpaEntity, UUID> {
+public interface SpringDataOrderRepository extends JpaRepository<OrderJpaEntity, UUID> {
 }

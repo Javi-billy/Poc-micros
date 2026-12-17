@@ -32,17 +32,26 @@ public class Order {
 		this.status = "CONFIRMED";
 	}
 
-	public void cancel() {		
-	    if (!"CONFIRMED".equals(this.status)) {
-	        throw new IllegalStateException("Solo se pueden cancelar pedidos confirmados. Estado actual: " + this.status);
-	    }
-	    this.status = "CANCELLED";
+	public void cancel() {
+		if (!"CONFIRMED".equals(this.status)) {
+			throw new IllegalStateException(
+					"Solo se pueden cancelar pedidos confirmados. Estado actual: " + this.status);
+		}
+		this.status = "CANCELLED";
 	}
 
 	public void pending() {
 		this.status = "PENDING";
 	}
-	
+
+	public void reject() {
+		if (!"PENDING".equals(this.status)) {
+			throw new IllegalStateException(
+					"Solo se pueden rechazar pedidos pendientes. Estado actual: " + this.status);
+		}
+		this.status = "CANCELLED"; 
+	}
+
 	public UUID getId() {
 		return id;
 	}

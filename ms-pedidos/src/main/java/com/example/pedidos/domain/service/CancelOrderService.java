@@ -21,11 +21,17 @@ public class CancelOrderService implements CancelOrderUseCase {
 	@Override
 	public Order cancelOrder(UUID orderId) {
 		Order order = orderRepositoryPort.findById(orderId).orElseThrow(() -> new OrderNotFoundException(orderId));
+		String estadoAnterior = order.getStatus();
 		order.cancel();
-
 		Order savedOrder = orderRepositoryPort.save(order);
-		eventPublisherPort.publishOrderCancelled(savedOrder);
-
+		try {
+			eventPublisherPort.publishOrderCancelled(savedOrder);
+		} catch (Exception ex) {
+			Order revertedOrder = new Order(savedOrder.getId(), savedOrder.getProductCode(), savedOrder.getQuantity(),
+					savedOrder.getTotalAmount(), savedOrder.getCustomerEmail(), estadoAnterior);
+			orderRepositoryPort.save(revertedOrder);
+			throw ex;
+		}
 		return savedOrder;
 	}
 }

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -11,9 +12,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import com.example.pedidos.domain.exception.InsufficientStockException;
 import com.example.pedidos.domain.model.CreateOrderCommand;
@@ -41,7 +44,7 @@ class CreateOrderServiceTest {
 	}
 
 	@Test
-	void shouldCreateConfirmAndPublishOrderWhenStockIsAvailable() {
+	void shouldCreatePendingAndPublishOrderWhenStockIsAvailable() {
 		// Given (Preparación)
 		CreateOrderCommand command = new CreateOrderCommand("PROD-100", 2, new BigDecimal("99.98"), "cliente@test.com");
 		when(inventoryPort.hasStock("PROD-100", 2)).thenReturn(true);
@@ -52,7 +55,7 @@ class CreateOrderServiceTest {
 
 		// Then (Verificación)
 		assertNotNull(result.getId());
-		assertEquals("CONFIRMED", result.getStatus());
+		assertEquals("PENDING", result.getStatus()); // En la Saga nace como PENDING hasta que responda Kafka
 		assertEquals("PROD-100", result.getProductCode());
 		assertEquals(2, result.getQuantity());
 
@@ -74,5 +77,26 @@ class CreateOrderServiceTest {
 		// Verificamos que si no hay stock, NUNCA guarda en BD ni envía evento a Kafka
 		verify(orderRepositoryPort, never()).save(any());
 		verify(eventPublisherPort, never()).publishOrderCreated(any());
+	}
+
+	@Test
+	void shouldCompensateToCancelledWhenOutboxPublishingFails() {
+		// Given
+		CreateOrderCommand command = new CreateOrderCommand("PROD-100", 2, new BigDecimal("99.98"), "cliente@test.com");
+		when(inventoryPort.hasStock("PROD-100", 2)).thenReturn(true);
+		when(orderRepositoryPort.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+		doThrow(new RuntimeException("servicio-pedidos caído")).when(eventPublisherPort)
+				.publishOrderCreated(any(Order.class));
+
+		// When & Then
+		assertThrows(RuntimeException.class, () -> createOrderService.createOrder(command));
+
+		// Verificamos que primero guardó PENDING y luego compensó a CANCELLED
+		ArgumentCaptor<Order> orderCaptor = ArgumentCaptor.forClass(Order.class);
+		verify(orderRepositoryPort, times(2)).save(orderCaptor.capture());
+
+		List<Order> savedOrders = orderCaptor.getAllValues();
+		assertEquals("PENDING", savedOrders.get(0).getStatus());
+		assertEquals("CANCELLED", savedOrders.get(1).getStatus());
 	}
 }

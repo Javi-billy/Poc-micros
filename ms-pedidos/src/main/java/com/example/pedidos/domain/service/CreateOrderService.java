@@ -31,11 +31,17 @@ public class CreateOrderService implements CreateOrderUseCase {
 
 		Order order = new Order(UUID.randomUUID(), command.productCode(), command.quantity(), command.totalAmount(),
 				command.customerEmail(), "PENDING");
-		//order.confirm();
 
 		Order savedOrder = orderRepositoryPort.save(order);
-		eventPublisherPort.publishOrderCreated(savedOrder);
 
+		try {
+			eventPublisherPort.publishOrderCreated(savedOrder);
+		} catch (Exception ex) {
+			Order cancelledOrder = new Order(savedOrder.getId(), savedOrder.getProductCode(), savedOrder.getQuantity(),
+					savedOrder.getTotalAmount(), savedOrder.getCustomerEmail(), "CANCELLED");
+			orderRepositoryPort.save(cancelledOrder);
+			throw ex;
+		}
 		return savedOrder;
 	}
 }
