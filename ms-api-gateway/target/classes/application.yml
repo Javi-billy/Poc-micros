@@ -78,8 +78,13 @@ spring:
               predicates:
                 - Path=/api/ai/**,/v3/api-docs/asistente-ia
               filters:
-                - RewritePath=/v3/api-docs/asistente-ia, /v3/api-docs								
+                - RewritePath=/v3/api-docs/asistente-ia, /v3/api-docs
 
+            - id: ms-analitica-python
+              uri: ${MS_ANALITICA_URL:http://localhost:8087}
+              predicates:
+                - Path=/api/analytics/**
+              
 management:
   tracing:
     sampling:
